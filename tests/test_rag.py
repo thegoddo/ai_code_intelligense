@@ -1,6 +1,7 @@
 import pytest
 
 from app import github, llm, rag
+from app.chunker import Chunk
 from app.errors import AppError
 from app.store import MemoryStore
 
@@ -44,3 +45,13 @@ def test_searching_an_unknown_repo_is_explained():
         rag.find_chunks("o/n", "x?", MemoryStore())
 
     assert caught.value.status == 404
+
+
+def test_prompt_contains_the_question_and_the_code():
+    chunk = Chunk(file="a.py", name="x", start_line=3, end_line=4, text="x = {1}")
+
+    prompt = rag.build_prompt("What is x?", [chunk])
+
+    assert "What is x?" in prompt
+    assert "a.py:3-4" in prompt
+    assert "x = {1}" in prompt
