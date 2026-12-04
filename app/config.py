@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     answer_model: str = "gemini-3.5-flash-lite"
     embedding_model: str = "gemini-embedding-2"
+    database_url: str = "postgresql://postgres:postgres@127.0.0.1:5434/code"
 
 
 settings = Settings()

@@ -1,6 +1,7 @@
 fastapi[standard]
 google-genai>=3.7,<4
 httpx2
+psycopg[binary]
 pydantic-settings
 pytest
 tree-sitter

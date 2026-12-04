@@ -1,9 +1,15 @@
+import pytest
 from fastapi.testclient import TestClient
 
-from app import github, llm
-from app.main import app
+from app import github, llm, main
+from app.store import MemoryStore
 
-client = TestClient(app)
+client = TestClient(main.app)
+
+
+@pytest.fixture(autouse=True)
+def use_memory_store(monkeypatch):
+    monkeypatch.setattr(main, "store", MemoryStore())
 
 
 def test_health():

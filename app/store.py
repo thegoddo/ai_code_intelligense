@@ -1,6 +1,23 @@
 import math
 
+import psycopg
+
 from app.chunker import Chunk
+from app.errors import AppError
+from app.llm import VECTOR_SIZE
+
+SCHEMA = f"""
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE IF NOT EXISTS chunks (
+    repo text NOT NULL,
+    file text NOT NULL,
+    name text NOT NULL,
+    start_line integer NOT NULL,
+    end_line integer NOT NULL,
+    text text NOT NULL,
+    embedding vector({VECTOR_SIZE}) NOT NULL
+);
+"""
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -29,3 +46,51 @@ class MemoryStore:
             reverse=True,
         )
         return [chunk for chunk, _ in ranked[:k]]
+
+
+class PgStore:
+    """Keeps chunks and their embeddings in PostgreSQL, so they survive a restart."""
+
+    def __init__(self, database_url: str) -> None:
+        self.database_url = database_url
+
+    def connect(self) -> psycopg.Connection:
+        try:
+            connection = psycopg.connect(self.database_url, connect_timeout=5)
+        except psycopg.OperationalError:
+            raise AppError("The database isn't running. Start it with: docker compose up -d", 503)
+        connection.execute(SCHEMA)
+        return connection
+
+    def replace(self, repo: str, chunks: list[Chunk], vectors: list[list[float]]) -> None:
+        repo = repo.lower()
+        rows = [
+            (repo, c.file, c.name, c.start_line, c.end_line, c.text, str(vector))
+            for c, vector in zip(chunks, vectors)
+        ]
+        # Both steps succeed or fail together, so a failure keeps the old chunks.
+        with self.connect() as connection:
+            connection.execute("DELETE FROM chunks WHERE repo = %s", [repo])
+            connection.cursor().executemany(
+                "INSERT INTO chunks VALUES (%s, %s, %s, %s, %s, %s, %s::vector)", rows
+            )
+
+    def has(self, repo: str) -> bool:
+        with self.connect() as connection:
+            rows = connection.execute("SELECT 1 FROM chunks WHERE repo = %s", [repo.lower()])
+            return rows.fetchone() is not None
+
+    def search(self, repo: str, vector: list[float], k: int = 5) -> list[Chunk]:
+        """Return the k chunks whose embeddings are closest to this one."""
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT file, name, start_line, end_line, text FROM chunks
+                WHERE repo = %s ORDER BY embedding <=> %s::vector LIMIT %s
+                """,
+                [repo.lower(), str(vector), k],
+            )
+            return [Chunk(*row) for row in rows]
+
+
+Store = MemoryStore | PgStore

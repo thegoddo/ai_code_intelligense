@@ -5,11 +5,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StringConstraints
 
 from app import rag
+from app.config import settings
 from app.errors import AppError
-from app.store import MemoryStore
+from app.store import PgStore
 
 app = FastAPI(title="AI Code Intelligence")
-store = MemoryStore()
+store = PgStore(settings.database_url)
 
 
 class AskRequest(BaseModel):
