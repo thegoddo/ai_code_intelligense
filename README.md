@@ -33,6 +33,12 @@ Start the app in PowerShell, then open http://127.0.0.1:8000/docs
 fastapi dev app/main.py
 ```
 
+## Measure search quality
+
+```powershell
+python -m evals.run
+```
+
 ## Test
 
 ```powershell

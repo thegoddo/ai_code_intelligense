@@ -1,0 +1,52 @@
+[
+  {
+    "question": "How is data made short enough to fit in a link?",
+    "file": "src/itsdangerous/url_safe.py",
+    "name": "URLSafeSerializerMixin.dump_payload"
+  },
+  {
+    "question": "How does it unpack data from a link if it was compressed?",
+    "file": "src/itsdangerous/url_safe.py",
+    "name": "URLSafeSerializerMixin.load_payload"
+  },
+  {
+    "question": "Where does it try older secret keys when checking a signature?",
+    "file": "src/itsdangerous/signer.py",
+    "name": "Signer.verify_signature"
+  },
+  {
+    "question": "How are the secret key and salt combined?",
+    "file": "src/itsdangerous/signer.py",
+    "name": "Signer.derive_key"
+  },
+  {
+    "question": "How does it compare two signatures without leaking timing information?",
+    "file": "src/itsdangerous/signer.py",
+    "name": "SigningAlgorithm.verify_signature"
+  },
+  {
+    "question": "Why isn't SHA-1 loaded until it's needed?",
+    "file": "src/itsdangerous/signer.py",
+    "name": "_lazy_sha1"
+  },
+  {
+    "question": "How does it restore missing padding before decoding?",
+    "file": "src/itsdangerous/encoding.py",
+    "name": "base64_decode"
+  },
+  {
+    "question": "How can I read the data without checking its signature?",
+    "file": "src/itsdangerous/serializer.py",
+    "name": "Serializer.loads_unsafe"
+  },
+  {
+    "question": "How does it leave out extra spaces in JSON?",
+    "file": "src/itsdangerous/_json.py",
+    "name": "_CompactJSON.dumps"
+  },
+  {
+    "question": "Where does it get the current time?",
+    "file": "src/itsdangerous/timed.py",
+    "name": "TimestampSigner.get_timestamp"
+  }
+]
