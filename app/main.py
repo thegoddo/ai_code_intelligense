@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app import github, llm
+from app import chunker, github, llm
 from app.errors import AppError
 
 app = FastAPI(title="AI Code Intelligence")
@@ -23,6 +23,7 @@ class RepoRequest(BaseModel):
 class RepoResponse(BaseModel):
     repo: str
     files: int
+    chunks: int
 
 
 @app.exception_handler(AppError)
@@ -44,4 +45,5 @@ def ask(request: AskRequest) -> AskResponse:
 def add_repo(request: RepoRequest) -> RepoResponse:
     repo = github.parse_repo_url(request.url)
     files = github.download_repo(repo)
-    return RepoResponse(repo=repo, files=len(files))
+    chunks = chunker.chunk_files(files)
+    return RepoResponse(repo=repo, files=len(files), chunks=len(chunks))
