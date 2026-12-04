@@ -1,0 +1,97 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 28px;
+  background: var(--fir-dark);
+  color: var(--paper);
+}
+
+.header h1 {
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+.header a {
+  text-underline-offset: 4px;
+}
+
+.header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.header button {
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+}
+
+.header button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.header button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.waiting {
+  flex: 1;
+  display: grid;
+  place-content: center start;
+  gap: 24px;
+  padding: 28px clamp(28px, 10vw, 160px);
+  background: var(--fir);
+  color: var(--paper);
+}
+
+.waiting h2 {
+  max-width: 22ch;
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.waiting button {
+  justify-self: start;
+  padding: 14px 22px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.waiting progress {
+  width: min(32rem, 100%);
+  height: 12px;
+  margin: 28px 0 16px;
+  accent-color: var(--bar);
+}
+
+@media (max-width: 860px) {
+  .page {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .header {
+    padding-inline: 20px;
+  }
+
+  .header nav {
+    margin-left: -14px;
+  }
+}
