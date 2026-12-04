@@ -14,7 +14,7 @@
   position: absolute;
   inset-block: 0;
   width: var(--feed);
-  background: radial-gradient(circle, var(--fir) 4.5px, transparent 5px) center top / 100% 33px;
+  background: radial-gradient(circle, var(--fir) 4.5px, transparent 5px) 0 0 / 100% 33px;
 }
 
 .paper::before {
@@ -29,6 +29,7 @@
 
 .scroller {
   height: 100%;
+  position: relative;
   overflow: auto;
   container-type: inline-size;
   display: flex;
@@ -39,7 +40,7 @@
 .scroller::after {
   content: "";
   flex: 1;
-  background: repeating-linear-gradient(var(--bar) 0 66px, var(--paper) 66px 132px);
+  background: linear-gradient(var(--bar) 50%, var(--paper) 50%) 0 0 / 100% 132px;
 }
 
 .scroller:focus-visible {
@@ -67,7 +68,6 @@
   display: flex;
   font: 0.8125rem/22px var(--mono);
   white-space: pre;
-  scroll-margin-block: 120px;
 }
 
 .line code {
@@ -87,6 +87,11 @@
   user-select: none;
 }
 
+.line[data-focus] .number {
+  background: var(--fir);
+  color: var(--paper);
+}
+
 .sign {
   flex: 0 0 1.25rem;
   text-align: center;
@@ -103,6 +108,9 @@
 
 .removed code {
   color: var(--soft-ink);
+}
+
+.removed code span {
   text-decoration: line-through;
 }
 
@@ -143,6 +151,19 @@
 @media (prefers-reduced-motion: no-preference) {
   .scroller {
     scroll-behavior: smooth;
+  }
+
+  /* Blank paper feeds through while Gemini works. */
+  .paper[data-feeding]::before,
+  .paper[data-feeding]::after,
+  .paper[data-feeding] .scroller::after {
+    animation: feed 1.6s steps(12) infinite;
+  }
+
+  @keyframes feed {
+    to {
+      background-position-y: 132px;
+    }
   }
 
   .circled::after {

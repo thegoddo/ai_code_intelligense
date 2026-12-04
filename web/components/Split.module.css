@@ -1,0 +1,37 @@
+.split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(340px, 30rem) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.desk {
+  min-height: 0;
+  padding-inline: clamp(16px, 3vw, 48px);
+  background: var(--fir);
+  overflow: hidden;
+}
+
+.sheet {
+  height: 100%;
+}
+
+@media (max-width: 860px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk {
+    height: 80dvh;
+  }
+
+  .desk[data-empty] {
+    display: none;
+  }
+}

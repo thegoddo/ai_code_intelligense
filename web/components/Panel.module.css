@@ -1,0 +1,121 @@
+.results {
+  flex: 1;
+  padding: 28px;
+  overflow: auto;
+}
+
+.results h2,
+.form h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.result + .result {
+  margin-top: 40px;
+}
+
+.result > * + * {
+  margin-top: 12px;
+}
+
+.result ul,
+.result ol {
+  padding-left: 1.25rem;
+}
+
+.result pre {
+  padding: 12px;
+  background: var(--bar);
+  overflow: auto;
+}
+
+.result code {
+  overflow-wrap: anywhere;
+}
+
+.starters {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.starters h2 {
+  margin-bottom: 12px;
+}
+
+.starters button {
+  padding: 10px 14px;
+  border: 0;
+  background: var(--bar);
+  text-align: left;
+}
+
+.starters button:hover {
+  background: var(--fir);
+  color: var(--paper);
+}
+
+.link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fir);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.link code {
+  text-decoration: inherit;
+}
+
+.link:hover {
+  color: var(--ink);
+}
+
+.form {
+  padding: 20px 28px 28px;
+}
+
+.form p {
+  margin: 8px 0 20px;
+}
+
+.form label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.form > div {
+  display: flex;
+  border: 2px solid var(--fir);
+}
+
+.form > div:focus-within {
+  outline: 3px solid var(--rule);
+}
+
+.form input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  outline: 0;
+}
+
+.form button {
+  padding: 0 20px;
+  border: 0;
+  background: var(--fir);
+  color: var(--paper);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.form button:hover:enabled {
+  background: var(--ink);
+}
