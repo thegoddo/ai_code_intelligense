@@ -32,7 +32,7 @@ export function findBestLine(answer: string, lines: Line[]): Line | undefined {
     const nearby = found.slice(Math.max(0, index - NEARBY), index + NEARBY + 1);
     const together = matchers.filter((_, name) => nearby.some((row) => row[name])).length;
     const here = found[index].filter(Boolean).length;
-    const score = here && together * 10 + here;
+    const score = (here && together * 10 + here) * (isDocs(line) ? 0.5 : 1);
     if (score > bestScore) [best, bestScore] = [line, score];
   });
   return best;
@@ -40,13 +40,23 @@ export function findBestLine(answer: string, lines: Line[]): Line | undefined {
 
 /** Find the line a name in an answer refers to, as close as possible to another line. */
 export function findTerm(term: string, lines: Line[], near?: Line): Line | undefined {
+  if (near?.file === term) return near;
+  const start = lines.find(({ file }) => file === term);
+  if (start) return start;
+
   const matcher = getMatcher(clean(term));
-  const matches = lines.filter(({ file, text }) => file === term || matcher.test(text));
+  const found = lines.filter(({ text }) => matcher.test(text));
+  const inCode = found.filter((line) => !isDocs(line));
+  const matches = inCode.length ? inCode : found;
   if (!near) return matches[0];
 
   const middle = lines.indexOf(near);
   const getDistance = (line: Line) => Math.abs(lines.indexOf(line) - middle);
   return matches.sort((a, b) => getDistance(a) - getDistance(b))[0];
+}
+
+function isDocs({ file }: Line) {
+  return /\.(md|rst|txt)$/i.test(file);
 }
 
 /** Turn "self.unsign()" into "unsign". */

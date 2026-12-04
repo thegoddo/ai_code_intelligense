@@ -78,7 +78,21 @@
   width: min(32rem, 100%);
   height: 12px;
   margin: 28px 0 16px;
-  accent-color: var(--bar);
+  border: 0;
+  appearance: none;
+  background: var(--fir-dark);
+}
+
+.waiting progress::-webkit-progress-bar {
+  background: var(--fir-dark);
+}
+
+.waiting progress::-webkit-progress-value {
+  background: var(--paper);
+}
+
+.waiting progress::-moz-progress-bar {
+  background: var(--paper);
 }
 
 @media (max-width: 860px) {

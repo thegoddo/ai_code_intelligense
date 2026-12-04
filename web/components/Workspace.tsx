@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, call, getMessage, type RepoStatus } from "@/lib/api";
 import { Ask } from "./Ask";
 import { Check } from "./Check";
@@ -13,6 +13,7 @@ const POLL_MS = 1500;
 export function Workspace({ repo }: { repo: string }) {
   const [status, setStatus] = useState<RepoStatus>();
   const [error, setError] = useState("");
+  const [isUnread, setIsUnread] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Ask");
   const [attempt, setAttempt] = useState(0);
 
@@ -25,13 +26,15 @@ export function Workspace({ repo }: { repo: string }) {
         const next = await call<RepoStatus>(`/repos/${repo}`);
         if (!isOpen) return;
         setStatus(next);
+        setIsUnread(false);
         setError("");
         if (next.state === "indexing") timer = setTimeout(check, POLL_MS);
       } catch (problem) {
         if (!isOpen) return;
-        const isUnknown = problem instanceof ApiError && problem.status === 404;
+        const isMissing = problem instanceof ApiError && problem.status === 404;
         setStatus(undefined);
-        setError(isUnknown ? "This repo hasn’t been read yet." : getMessage(problem));
+        setIsUnread(isMissing);
+        setError(isMissing ? "This repo hasn’t been read yet." : getMessage(problem));
       }
     }
 
@@ -42,14 +45,14 @@ export function Workspace({ repo }: { repo: string }) {
     };
   }, [repo, attempt]);
 
-  const read = useCallback(async () => {
+  async function read() {
     try {
       await call("/repos", { url: `https://github.com/${repo}` });
       setAttempt((count) => count + 1);
     } catch (problem) {
       setError(getMessage(problem));
     }
-  }, [repo]);
+  }
 
   const problem = error || status?.error;
   return (
@@ -80,7 +83,11 @@ export function Workspace({ repo }: { repo: string }) {
           {problem ? (
             <>
               <h2 role="alert">{problem}</h2>
-              <button onClick={read}>Read this repo</button>
+              {isUnread || status ? (
+                <button onClick={read}>{isUnread ? "Read this repo" : "Try again"}</button>
+              ) : (
+                <button onClick={() => setAttempt(attempt + 1)}>Try again</button>
+              )}
             </>
           ) : (
             status && <Progress status={status} />
