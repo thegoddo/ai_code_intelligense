@@ -1,0 +1,160 @@
+.paper {
+  --feed: 28px;
+  position: relative;
+  padding-inline: var(--feed);
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+/* The punched edges that pulled the paper through the printer. */
+.paper::before,
+.paper::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: var(--feed);
+  background: radial-gradient(circle, var(--fir) 4.5px, transparent 5px) center top / 100% 33px;
+}
+
+.paper::before {
+  left: 0;
+  border-right: 1px dashed var(--rule);
+}
+
+.paper::after {
+  right: 0;
+  border-left: 1px dashed var(--rule);
+}
+
+.scroller {
+  height: 100%;
+  overflow: auto;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Blank paper after the last line. */
+.scroller::after {
+  content: "";
+  flex: 1;
+  background: repeating-linear-gradient(var(--bar) 0 66px, var(--paper) 66px 132px);
+}
+
+.scroller:focus-visible {
+  outline-color: var(--fir);
+  outline-offset: -3px;
+}
+
+.file {
+  flex: none;
+  width: max-content;
+  min-width: 100%;
+  padding-bottom: 33px;
+}
+
+.name {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 14px 12px 8px;
+  background: var(--paper);
+  font: 600 0.875rem/1.4 var(--mono);
+}
+
+.line {
+  display: flex;
+  font: 0.8125rem/22px var(--mono);
+  white-space: pre;
+  scroll-margin-block: 120px;
+}
+
+.line code {
+  padding-right: 24px;
+  font-size: inherit;
+}
+
+.line[data-bar] {
+  background: var(--bar);
+}
+
+.number {
+  flex: 0 0 3.5rem;
+  padding-right: 8px;
+  color: var(--soft-ink);
+  text-align: right;
+  user-select: none;
+}
+
+.sign {
+  flex: 0 0 1.25rem;
+  text-align: center;
+  user-select: none;
+}
+
+.same {
+  font-weight: 400;
+}
+
+.added {
+  font-weight: 700;
+}
+
+.removed code {
+  color: var(--soft-ink);
+  text-decoration: line-through;
+}
+
+.gap {
+  padding-left: 2.5rem;
+  color: var(--soft-ink);
+  font: 0.8125rem/33px var(--mono);
+}
+
+.circled {
+  position: relative;
+}
+
+.circled::after {
+  content: "";
+  position: absolute;
+  inset: -5px -16px;
+  border: 2.5px solid var(--pencil);
+  border-radius: 48% 52% 46% 54% / 62% 48% 58% 44%;
+  transform: rotate(-0.6deg);
+  pointer-events: none;
+}
+
+.note {
+  position: sticky;
+  left: 4.75rem;
+  width: min(34rem, calc(100cqw - 6rem));
+  padding: 12px 0 18px;
+  color: var(--pencil);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.note p {
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scroller {
+    scroll-behavior: smooth;
+  }
+
+  .circled::after {
+    animation: draw 0.5s ease-out backwards;
+  }
+
+  @keyframes draw {
+    from {
+      clip-path: inset(-4px 100% -4px -4px);
+    }
+    to {
+      clip-path: inset(-4px);
+    }
+  }
+}

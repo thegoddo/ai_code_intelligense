@@ -1,0 +1,65 @@
+.form label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.form p {
+  min-height: 1.5em;
+  margin-top: 10px;
+}
+
+.row {
+  display: flex;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.row:focus-within {
+  outline: 3px solid var(--bar);
+  outline-offset: 3px;
+}
+
+.row input {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 0;
+  background: none;
+  outline: 0;
+}
+
+.row input::placeholder {
+  color: var(--soft-ink);
+}
+
+.row button {
+  margin: 6px;
+  padding: 0 20px;
+  border: 0;
+  background: var(--fir);
+  color: var(--paper);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.row button:hover:enabled {
+  background: var(--ink);
+}
+
+.repos {
+  margin-top: 20px;
+}
+
+.repos ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.repos a {
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
