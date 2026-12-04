@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app import llm
+from app import github, llm
 from app.errors import AppError
 
 app = FastAPI(title="AI Code Intelligence")
@@ -14,6 +14,15 @@ class AskRequest(BaseModel):
 
 class AskResponse(BaseModel):
     answer: str
+
+
+class RepoRequest(BaseModel):
+    url: str
+
+
+class RepoResponse(BaseModel):
+    repo: str
+    files: int
 
 
 @app.exception_handler(AppError)
@@ -29,3 +38,10 @@ def health() -> dict[str, str]:
 @app.post("/ask")
 def ask(request: AskRequest) -> AskResponse:
     return AskResponse(answer=llm.generate(request.question))
+
+
+@app.post("/repos")
+def add_repo(request: RepoRequest) -> RepoResponse:
+    repo = github.parse_repo_url(request.url)
+    files = github.download_repo(repo)
+    return RepoResponse(repo=repo, files=len(files))

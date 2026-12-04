@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from app import llm
+from app import github, llm
 from app.errors import AppError
 from app.main import app
 
@@ -21,6 +21,15 @@ def test_ask_returns_the_answer(monkeypatch):
 
     assert response.status_code == 200
     assert response.json() == {"answer": "You said: Hi"}
+
+
+def test_add_repo_counts_the_files(monkeypatch):
+    monkeypatch.setattr(github, "download_repo", lambda repo: {"a.py": "", "b.py": ""})
+
+    response = client.post("/repos", json={"url": "https://github.com/o/n"})
+
+    assert response.status_code == 200
+    assert response.json() == {"repo": "o/n", "files": 2}
 
 
 def test_app_errors_become_json(monkeypatch):
