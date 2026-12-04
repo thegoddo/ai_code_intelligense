@@ -71,8 +71,11 @@ def find_chunks(repo: str, question: str, store: Store) -> list[Chunk]:
 
 
 def build_prompt(question: str, chunks: list[Chunk]) -> str:
-    code = "\n\n".join(
+    return PROMPT.format(code=format_code(chunks), question=question)
+
+
+def format_code(chunks: list[Chunk]) -> str:
+    return "\n\n".join(
         f"--- {chunk.file}:{chunk.start_line}-{chunk.end_line} ---\n{chunk.text}"
         for chunk in chunks
     )
-    return PROMPT.format(code=code, question=question)

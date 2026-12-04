@@ -1,6 +1,9 @@
 fastapi[standard]
 google-genai>=3.7,<4
 httpx2
+langchain-core
+langchain-google-genai
+numpy
 psycopg[binary]
 pydantic-settings
 pytest

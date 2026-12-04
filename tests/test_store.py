@@ -57,6 +57,12 @@ def test_replace_removes_old_chunks_and_ignores_case(store):
     assert store.search(REPO, make_vector(1, 0)) == [make_chunk("new")]
 
 
+def test_load_returns_chunks_with_their_embeddings(store):
+    store.replace(REPO, [make_chunk("a")], [make_vector(1, 0)])
+
+    assert store.load(REPO) == [(make_chunk("a"), make_vector(1, 0))]
+
+
 def test_stopped_database_is_explained():
     with pytest.raises(AppError) as caught:
         PgStore("postgresql://127.0.0.1:1/code").has(REPO)

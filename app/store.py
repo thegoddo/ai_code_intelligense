@@ -1,3 +1,4 @@
+import json
 import math
 
 import psycopg
@@ -47,6 +48,10 @@ class MemoryStore:
         )
         return [chunk for chunk, _ in ranked[:k]]
 
+    def load(self, repo: str) -> list[tuple[Chunk, list[float]]]:
+        """Return every chunk in a repo with its embedding."""
+        return list(self.repos[repo.lower()])
+
 
 class PgStore:
     """Keeps chunks and their embeddings in PostgreSQL, so they survive a restart."""
@@ -91,6 +96,18 @@ class PgStore:
                 [repo.lower(), str(vector), k],
             )
             return [Chunk(*row) for row in rows]
+
+    def load(self, repo: str) -> list[tuple[Chunk, list[float]]]:
+        """Return every chunk in a repo with its embedding."""
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT file, name, start_line, end_line, text, embedding::text FROM chunks
+                WHERE repo = %s
+                """,
+                [repo.lower()],
+            )
+            return [(Chunk(*row[:5]), json.loads(row[5])) for row in rows]
 
 
 Store = MemoryStore | PgStore
