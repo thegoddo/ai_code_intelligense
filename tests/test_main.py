@@ -1,15 +1,18 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import github, llm, main
+from app import github, llm, main, review
 from app.store import MemoryStore
 
 client = TestClient(main.app)
 
 
 @pytest.fixture(autouse=True)
-def use_memory_store(monkeypatch):
-    monkeypatch.setattr(main, "store", MemoryStore())
+def use_memory_store():
+    store = MemoryStore()
+    main.app.dependency_overrides[main.get_store] = lambda: store
+    yield
+    main.app.dependency_overrides.clear()
 
 
 def test_health():
@@ -46,3 +49,23 @@ def test_app_errors_become_json():
 
     assert response.status_code == 404
     assert "isn't indexed" in response.json()["detail"]
+
+
+def test_bugs_and_pull_requests_have_endpoints(monkeypatch):
+    finding = {"file": "a.py", "line": 1, "title": "Crash", "explanation": "Why", "fix": "How"}
+    result = review.Findings(findings=[finding])
+    calls = []
+    for name in ("find_bugs", "review_pull"):
+        monkeypatch.setattr(
+            review, name, lambda repo, target, store: calls.append((repo, target)) or result
+        )
+
+    bugs = client.post("/repos/o/n/bugs", json={"file": "a.py"})
+    pull = client.post("/repos/o/n/pulls/5/review")
+
+    assert bugs.json() == pull.json() == {"findings": [finding]}
+    assert calls == [("o/n", "a.py"), ("o/n", 5)]
+
+
+def test_pull_request_numbers_must_be_positive():
+    assert client.post("/repos/o/n/pulls/0/review").status_code == 422

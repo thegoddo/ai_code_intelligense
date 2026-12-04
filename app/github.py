@@ -21,23 +21,36 @@ def parse_repo_url(url: str) -> str:
 
 def download_repo(repo: str) -> dict[str, str]:
     """Download a public repo and return its text files as {path: text}."""
-    url = f"https://github.com/{repo}/archive/HEAD.zip"
+    response = fetch(f"https://github.com/{repo}/archive/HEAD.zip", repo)
+    files = read_files(response.content)
+    if not files:
+        raise AppError(f"{repo} has no text files.", 400)
+    return files
+
+
+def download_diff(repo: str, number: int) -> str:
+    """Download the changes in a public pull request."""
+    name = f"Pull request {number} in {repo}"
+    response = fetch(f"https://github.com/{repo}/pull/{number}.diff", name)
+    # For an issue number, GitHub sends the issue's web page instead.
+    if not response.headers.get("content-type", "").startswith("text/plain"):
+        raise AppError(f"{name} wasn't found.", 404)
+    return response.text
+
+
+def fetch(url: str, name: str) -> httpx2.Response:
     try:
         response = httpx2.get(url, follow_redirects=True, timeout=30)
     except httpx2.TransportError:
         raise AppError("Couldn't reach GitHub. Check your connection and try again.", 504)
 
     if response.status_code == 404:
-        raise AppError(f"{repo} wasn't found. It may be private or misspelled.", 404)
+        raise AppError(f"{name} wasn't found. It may be private or misspelled.", 404)
     if response.status_code in (403, 429):
         raise AppError("GitHub is limiting downloads right now. Try again later.", 429)
     if not response.is_success:
         raise AppError(f"GitHub returned an error ({response.status_code}).", 502)
-
-    files = read_files(response.content)
-    if not files:
-        raise AppError(f"{repo} has no text files.", 400)
-    return files
+    return response
 
 
 def read_files(archive: bytes) -> dict[str, str]:

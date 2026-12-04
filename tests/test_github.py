@@ -73,3 +73,23 @@ def test_repo_without_text_is_rejected(monkeypatch):
         github.download_repo("o/n")
 
     assert caught.value.status == 400
+
+
+def test_changes_in_a_pull_request_are_downloaded(monkeypatch):
+    response = httpx2.Response(200, text="+x = 1", headers={"content-type": "text/plain"})
+    urls = []
+    monkeypatch.setattr(github.httpx2, "get", lambda url, **options: urls.append(url) or response)
+
+    assert github.download_diff("o/n", 5) == "+x = 1"
+    assert urls == ["https://github.com/o/n/pull/5.diff"]
+
+
+def test_issue_numbers_are_not_pull_requests(monkeypatch):
+    # GitHub redirects these to the issue's web page.
+    response = httpx2.Response(200, html="<html>")
+    monkeypatch.setattr(github.httpx2, "get", lambda url, **options: response)
+
+    with pytest.raises(AppError) as caught:
+        github.download_diff("o/n", 5)
+
+    assert caught.value.status == 404

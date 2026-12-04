@@ -42,13 +42,14 @@ class MemoryStore:
     def search(
         self, repo: str, vector: list[float], k: int = 5, containing: str = ""
     ) -> list[Chunk]:
-        """Return the k chunks closest to this embedding, if they contain the given text."""
+        """Return the k chunks closest to this embedding, if their name or text contains this."""
         ranked = sorted(
             self.repos[repo.lower()],
             key=lambda item: cosine_similarity(item[1], vector),
             reverse=True,
         )
-        matches = [chunk for chunk, _ in ranked if containing.lower() in chunk.text.lower()]
+        wanted = containing.lower()
+        matches = [c for c, _ in ranked if wanted in f"{c.name} {c.text}".lower()]
         return matches[:k]
 
     def load(self, repo: str) -> list[tuple[Chunk, list[float]]]:
@@ -91,12 +92,12 @@ class PgStore:
     def search(
         self, repo: str, vector: list[float], k: int = 5, containing: str = ""
     ) -> list[Chunk]:
-        """Return the k chunks closest to this embedding, if they contain the given text."""
+        """Return the k chunks closest to this embedding, if their name or text contains this."""
         with self.connect() as connection:
             rows = connection.execute(
                 """
                 SELECT file, name, start_line, end_line, text FROM chunks
-                WHERE repo = %s AND strpos(lower(text), lower(%s)) > 0
+                WHERE repo = %s AND strpos(lower(name || ' ' || text), lower(%s)) > 0
                 ORDER BY embedding <=> %s::vector LIMIT %s
                 """,
                 [repo.lower(), containing, str(vector), k],

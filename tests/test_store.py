@@ -50,6 +50,13 @@ def test_search_returns_the_closest_chunks_from_one_repo(store):
     assert store.search(REPO, make_vector(1, 0), containing="FAR") == [make_chunk("far")]
 
 
+def test_every_piece_of_a_function_is_found_by_its_name(store):
+    piece = Chunk("a.py", "Signer.unsign", 9, 9, "age > max_age")
+    store.replace(REPO, [piece], [make_vector(1, 0)])
+
+    assert store.search(REPO, make_vector(1, 0), containing="unsign") == [piece]
+
+
 def test_replace_removes_old_chunks_and_ignores_case(store):
     store.replace(REPO, [make_chunk("old")], [make_vector(1, 0)])
     store.replace(REPO.upper(), [make_chunk("new")], [make_vector(1, 0)])

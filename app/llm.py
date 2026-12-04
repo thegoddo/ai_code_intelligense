@@ -6,6 +6,7 @@ from functools import lru_cache
 import httpx2
 from google import genai
 from google.genai import errors, types
+from pydantic import BaseModel, ValidationError
 
 from app.config import settings
 from app.errors import AppError
@@ -15,6 +16,10 @@ VECTOR_SIZE = 768
 BATCH_SIZE = 20
 MAX_WAITS = 3
 MAX_LOOKUPS = 3
+NO_MORE_LOOKUPS = (
+    "You can't look anything up any more. Answer now with what you know so far, "
+    "and don't guess about what is missing."
+)
 
 FIND_TEXT = types.Tool(
     function_declarations=[
@@ -27,7 +32,7 @@ FIND_TEXT = types.Tool(
             parameters_json_schema={
                 "type": "object",
                 "properties": {
-                    "text": {"type": "string", "description": "For example, a function name"}
+                    "text": {"type": "string", "description": "A name on its own, such as add"}
                 },
                 "required": ["text"],
             },
@@ -56,28 +61,49 @@ def explain_errors() -> Iterator[None]:
     except errors.APIError as error:
         if error.code == 429:
             raise AppError("Gemini's usage limit was reached. Wait a minute and try again.", 429)
+        if error.code == 503:
+            raise AppError("Gemini is busy right now. Wait a minute and try again.", 503)
         raise AppError(f"Gemini returned an error: {error.message}", 502)
     except httpx2.TransportError:
         raise AppError("Gemini didn't respond in time. Check your connection or try again.", 504)
 
 
-def generate(prompt: str, find_text: Callable[[str], str]) -> str:
-    """Ask Gemini, letting it look up more code before it answers."""
+def generate_as[T: BaseModel](
+    schema: type[T], prompt: str, find_text: Callable[[str], str] | None = None
+) -> T:
+    """Ask Gemini for an answer that fits a Pydantic model."""
+    text = generate(prompt, find_text, schema)
+    try:
+        return schema.model_validate_json(text)
+    except ValidationError:
+        raise AppError("Gemini's answer was incomplete. Try again.", 502)
+
+
+def generate(
+    prompt: str,
+    find_text: Callable[[str], str] | None = None,
+    schema: type[BaseModel] | None = None,
+) -> str:
+    """Ask Gemini, letting it look up more code first if find_text is given."""
     client = get_client()
     contents: list[types.Content] = [types.UserContent(prompt)]
     for turn in range(MAX_LOOKUPS + 1):
-        # After the last lookup, Gemini has to answer with what it has.
-        mode = "AUTO" if turn < MAX_LOOKUPS else "NONE"
+        # For the last turn we take the tool away, so Gemini has to answer.
+        can_look_up = find_text is not None and turn < MAX_LOOKUPS
         with explain_errors():
             response = client.models.generate_content(
-                model=settings.answer_model, contents=contents, config=make_tool_config(mode)
+                model=settings.answer_model,
+                contents=contents,
+                config=make_config(can_look_up, schema),
             )
-        if not response.function_calls:
+        if not can_look_up or not response.function_calls:
             break
 
         # Gemini only asks for a lookup. We run it, then send back what we found.
         contents.append(response.candidates[0].content)
         results = [run_lookup(call, find_text) for call in response.function_calls]
+        if turn == MAX_LOOKUPS - 1:
+            results.append(types.Part.from_text(text=NO_MORE_LOOKUPS))
         contents.append(types.UserContent(results))
 
     if not response.text:
@@ -85,11 +111,16 @@ def generate(prompt: str, find_text: Callable[[str], str]) -> str:
     return response.text
 
 
-def make_tool_config(mode: str) -> types.GenerateContentConfig:
-    calling = types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode(mode))
-    return types.GenerateContentConfig(
-        tools=[FIND_TEXT], tool_config=types.ToolConfig(function_calling_config=calling)
-    )
+def make_config(
+    can_look_up: bool, schema: type[BaseModel] | None
+) -> types.GenerateContentConfig:
+    config = types.GenerateContentConfig()
+    if can_look_up:
+        config.tools = [FIND_TEXT]
+    if schema:
+        config.response_mime_type = "application/json"
+        config.response_json_schema = schema.model_json_schema()
+    return config
 
 
 def run_lookup(call: types.FunctionCall, find_text: Callable[[str], str]) -> types.Part:
@@ -108,21 +139,22 @@ def embed_documents(texts: list[str]) -> list[list[float]]:
     """Embed many texts in small batches, waiting when the free limit is reached."""
     vectors: list[list[float]] = []
     for start in range(0, len(texts), BATCH_SIZE):
-        vectors += embed_patiently(texts[start : start + BATCH_SIZE])
+        vectors += patiently(embed, texts[start : start + BATCH_SIZE])
         print(f"Embedded {len(vectors)} of {len(texts)} chunks", flush=True)
     return vectors
 
 
-def embed_patiently(texts: list[str]) -> list[list[float]]:
+def patiently[**P, T](call: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
+    """Call a function, waiting and trying again if Gemini is busy or the limit is reached."""
     for _ in range(MAX_WAITS):
         try:
-            return embed(texts)
+            return call(*args, **kwargs)
         except AppError as error:
-            if error.status != 429:
+            if error.status not in (429, 503):
                 raise
-            print("Gemini's free limit was reached. Waiting a minute...", flush=True)
+            print("Gemini is busy or the free limit was reached. Waiting a minute...", flush=True)
             time.sleep(60)
-    return embed(texts)
+    return call(*args, **kwargs)
 
 
 def embed(texts: list[str]) -> list[list[float]]:

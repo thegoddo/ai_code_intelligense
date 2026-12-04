@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import httpx2
 import pytest
 from google.genai import errors, types
+from pydantic import BaseModel
 
 from app import llm
 from app.config import settings
@@ -38,7 +39,7 @@ def test_missing_key_is_explained(monkeypatch):
     assert "GEMINI_API_KEY" in caught.value.message
 
 
-@pytest.mark.parametrize(("gemini_status", "our_status"), [(429, 429), (400, 502)])
+@pytest.mark.parametrize(("gemini_status", "our_status"), [(429, 429), (503, 503), (400, 502)])
 def test_gemini_errors_are_explained(monkeypatch, gemini_status, our_status):
     error = errors.APIError(gemini_status, {"error": {"message": "No"}})
     fake_gemini(monkeypatch, error=error)
@@ -76,8 +77,7 @@ def test_gemini_can_look_things_up_before_answering(monkeypatch, wanted, allowed
         return "some code"
 
     def generate_content(model, contents, config):
-        mode = config.tool_config.function_calling_config.mode
-        if mode == "NONE" or len(lookups) == wanted:
+        if not config.tools or len(lookups) == wanted:
             return SimpleNamespace(text="Done", function_calls=None)
         call = types.FunctionCall(id="1", name="find_text", args={"text": "add"})
         content = types.ModelContent([types.Part(function_call=call)])
@@ -89,6 +89,25 @@ def test_gemini_can_look_things_up_before_answering(monkeypatch, wanted, allowed
 
     assert llm.generate("Hi", find_text) == "Done"
     assert lookups == ["add"] * allowed
+
+
+class Number(BaseModel):
+    value: int
+
+
+def test_answers_can_follow_a_schema(monkeypatch):
+    fake_gemini(monkeypatch, text='{"value": 3}')
+
+    assert llm.generate_as(Number, "Hi") == Number(value=3)
+
+
+def test_answers_that_break_the_schema_are_explained(monkeypatch):
+    fake_gemini(monkeypatch, text='{"value": ')
+
+    with pytest.raises(AppError) as caught:
+        llm.generate_as(Number, "Hi")
+
+    assert caught.value.status == 502
 
 
 def fake_embeddings(monkeypatch, failures=0, blend=False):

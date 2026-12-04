@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from app import chunker, github, llm
@@ -71,16 +72,24 @@ def answer(repo: str, question: str, store: Store) -> Answer:
     check_indexed(repo, store)
     vector = llm.embed_query(question)
     chunks = store.search(repo, vector, TOP_K)
+    prompt = build_prompt(question, chunks) + LOOKUP_HINT
+    text = llm.generate(prompt, make_lookup(repo, vector, store, chunks))
+    sources = [Source(chunk.file, chunk.start_line, chunk.end_line) for chunk in chunks]
+    return Answer(answer=text, sources=sources)
+
+
+def make_lookup(
+    repo: str, vector: list[float], store: Store, seen: list[Chunk]
+) -> Callable[[str], str]:
+    """Build the search that Gemini can use. Code it finds is added to seen."""
 
     def find_text(text: str) -> str:
         found = store.search(repo, vector, LOOKUP_K, containing=text)
-        new = [chunk for chunk in found if chunk not in chunks]
-        chunks.extend(new)
+        new = [chunk for chunk in found if chunk not in seen]
+        seen.extend(new)
         return format_code(new) or "Nothing new was found."
 
-    text = llm.generate(build_prompt(question, chunks) + LOOKUP_HINT, find_text)
-    sources = [Source(chunk.file, chunk.start_line, chunk.end_line) for chunk in chunks]
-    return Answer(answer=text, sources=sources)
+    return find_text
 
 
 def find_chunks(repo: str, question: str, store: Store, k: int = TOP_K) -> list[Chunk]:
