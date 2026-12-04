@@ -65,3 +65,52 @@ def test_empty_answer_is_explained(monkeypatch):
         llm.generate("Hi")
 
     assert caught.value.status == 502
+
+
+def fake_embeddings(monkeypatch, failures=0, blend=False):
+    """Replace Gemini's embeddings, and return a list that records each call."""
+    calls = []
+
+    def embed_content(model, contents, config):
+        calls.append(contents)
+        if len(calls) <= failures:
+            raise errors.APIError(429, {"error": {"message": "Slow down"}})
+        count = 1 if blend else len(contents)
+        return SimpleNamespace(embeddings=[SimpleNamespace(values=[1.0])] * count)
+
+    client = SimpleNamespace(models=SimpleNamespace(embed_content=embed_content))
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+    return calls
+
+
+def test_texts_are_embedded_in_batches(monkeypatch):
+    calls = fake_embeddings(monkeypatch)
+
+    assert len(llm.embed_documents(["x"] * 25)) == 25
+    assert [len(contents) for contents in calls] == [20, 5]
+
+
+def test_embedding_waits_for_the_free_limit(monkeypatch):
+    waits = []
+    monkeypatch.setattr(llm.time, "sleep", waits.append)
+    fake_embeddings(monkeypatch, failures=1)
+
+    assert llm.embed_documents(["x"]) == [[1.0]]
+    assert waits == [60]
+
+
+def test_blended_embeddings_are_rejected(monkeypatch):
+    fake_embeddings(monkeypatch, blend=True)
+
+    with pytest.raises(AppError) as caught:
+        llm.embed_documents(["x", "y"])
+
+    assert caught.value.status == 502
+
+
+def test_questions_are_marked_as_code_searches(monkeypatch):
+    calls = fake_embeddings(monkeypatch)
+
+    llm.embed_query("How?")
+
+    assert calls[0][0].parts[0].text == "task: code retrieval | query: How?"

@@ -23,13 +23,16 @@ def test_ask_returns_the_answer(monkeypatch):
     assert response.json() == {"answer": "You said: Hi"}
 
 
-def test_add_repo_counts_files_and_chunks(monkeypatch):
+def test_add_a_repo_then_search_it(monkeypatch):
     monkeypatch.setattr(github, "download_repo", lambda repo: {"a.py": "x = 1", "b.md": "# Hi"})
+    monkeypatch.setattr(llm, "embed_documents", lambda texts: [[1.0, 0.0], [0.0, 1.0]])
+    monkeypatch.setattr(llm, "embed_query", lambda question: [0.0, 1.0])
 
-    response = client.post("/repos", json={"url": "https://github.com/o/n"})
+    added = client.post("/repos", json={"url": "https://github.com/o/n"})
+    found = client.post("/repos/o/n/search", json={"question": "Hi?"})
 
-    assert response.status_code == 200
-    assert response.json() == {"repo": "o/n", "files": 2, "chunks": 2}
+    assert added.json() == {"repo": "o/n", "files": 2, "chunks": 2}
+    assert [chunk["file"] for chunk in found.json()] == ["b.md", "a.py"]
 
 
 def test_app_errors_become_json(monkeypatch):

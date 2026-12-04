@@ -2,10 +2,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app import chunker, github, llm
+from app import llm, rag
+from app.chunker import Chunk
 from app.errors import AppError
+from app.store import MemoryStore
 
 app = FastAPI(title="AI Code Intelligence")
+store = MemoryStore()
 
 
 class AskRequest(BaseModel):
@@ -18,12 +21,6 @@ class AskResponse(BaseModel):
 
 class RepoRequest(BaseModel):
     url: str
-
-
-class RepoResponse(BaseModel):
-    repo: str
-    files: int
-    chunks: int
 
 
 @app.exception_handler(AppError)
@@ -42,8 +39,10 @@ def ask(request: AskRequest) -> AskResponse:
 
 
 @app.post("/repos")
-def add_repo(request: RepoRequest) -> RepoResponse:
-    repo = github.parse_repo_url(request.url)
-    files = github.download_repo(repo)
-    chunks = chunker.chunk_files(files)
-    return RepoResponse(repo=repo, files=len(files), chunks=len(chunks))
+def add_repo(request: RepoRequest) -> rag.IndexResult:
+    return rag.index_repo(request.url, store)
+
+
+@app.post("/repos/{owner}/{name}/search")
+def search(owner: str, name: str, request: AskRequest) -> list[Chunk]:
+    return rag.find_chunks(f"{owner}/{name}", request.question, store)
