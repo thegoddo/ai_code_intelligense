@@ -27,13 +27,6 @@ the names it mentions. Only say the answer is missing after you have looked."""
 
 
 @dataclass(frozen=True)
-class IndexResult:
-    repo: str
-    files: int
-    chunks: int
-
-
-@dataclass(frozen=True)
 class Source:
     file: str
     start_line: int
@@ -46,9 +39,10 @@ class Answer:
     sources: list[Source]
 
 
-def index_repo(url: str, store: Store) -> IndexResult:
+def index_repo(
+    repo: str, store: Store, report: Callable[[int, int], None] = llm.print_progress
+) -> None:
     """Download a repo, split it into chunks, and store an embedding of each one."""
-    repo = github.parse_repo_url(url)
     files = github.download_repo(repo)
     chunks = chunker.chunk_files(files)
     if len(chunks) > MAX_CHUNKS:
@@ -58,9 +52,8 @@ def index_repo(url: str, store: Store) -> IndexResult:
     vectors = {format_document(chunk): vector for chunk, vector in store.load(repo)}
     texts = [format_document(chunk) for chunk in chunks]
     new_texts = [text for text in texts if text not in vectors]
-    vectors.update(zip(new_texts, llm.embed_documents(new_texts)))
+    vectors.update(zip(new_texts, llm.embed_documents(new_texts, report)))
     store.replace(repo, chunks, [vectors[text] for text in texts])
-    return IndexResult(repo=repo, files=len(files), chunks=len(chunks))
 
 
 def format_document(chunk: Chunk) -> str:

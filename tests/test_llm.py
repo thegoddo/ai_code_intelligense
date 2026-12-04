@@ -128,8 +128,12 @@ def fake_embeddings(monkeypatch, failures=0, blend=False):
 
 def test_texts_are_embedded_in_batches(monkeypatch):
     calls = fake_embeddings(monkeypatch)
+    progress = []
 
-    assert len(llm.embed_documents(["x"] * 25)) == 25
+    vectors = llm.embed_documents(["x"] * 25, lambda done, total: progress.append((done, total)))
+
+    assert len(vectors) == 25
+    assert progress == [(20, 25), (25, 25)]
     assert [len(contents) for contents in calls] == [20, 5]
 
 

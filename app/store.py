@@ -39,6 +39,12 @@ class MemoryStore:
     def has(self, repo: str) -> bool:
         return repo.lower() in self.repos
 
+    def list_repos(self) -> list[str]:
+        return sorted(self.repos)
+
+    def list_files(self, repo: str) -> list[str]:
+        return sorted({chunk.file for chunk, _ in self.load(repo)})
+
     def search(
         self, repo: str, vector: list[float], k: int = 5, containing: str = ""
     ) -> list[Chunk]:
@@ -88,6 +94,19 @@ class PgStore:
         with self.connect() as connection:
             rows = connection.execute("SELECT 1 FROM chunks WHERE repo = %s", [repo.lower()])
             return rows.fetchone() is not None
+
+    def list_repos(self) -> list[str]:
+        with self.connect() as connection:
+            rows = connection.execute("SELECT DISTINCT repo FROM chunks ORDER BY repo")
+            return [repo for (repo,) in rows]
+
+    def list_files(self, repo: str) -> list[str]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                'SELECT DISTINCT file COLLATE "C" FROM chunks WHERE repo = %s ORDER BY 1',
+                [repo.lower()],
+            )
+            return [file for (file,) in rows]
 
     def search(
         self, repo: str, vector: list[float], k: int = 5, containing: str = ""

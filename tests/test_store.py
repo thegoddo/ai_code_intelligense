@@ -57,6 +57,14 @@ def test_every_piece_of_a_function_is_found_by_its_name(store):
     assert store.search(REPO, make_vector(1, 0), containing="unsign") == [piece]
 
 
+def test_repos_and_their_files_are_listed(store):
+    chunks = [make_chunk("x"), make_chunk("y")]
+    store.replace(REPO, chunks, [make_vector(1, 0)] * 2)
+
+    assert REPO in store.list_repos()
+    assert store.list_files(REPO) == ["a.py"]
+
+
 def test_replace_removes_old_chunks_and_ignores_case(store):
     store.replace(REPO, [make_chunk("old")], [make_vector(1, 0)])
     store.replace(REPO.upper(), [make_chunk("new")], [make_vector(1, 0)])

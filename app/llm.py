@@ -135,12 +135,18 @@ def embed_query(question: str) -> list[float]:
     return embed([f"task: code retrieval | query: {question}"])[0]
 
 
-def embed_documents(texts: list[str]) -> list[list[float]]:
+def print_progress(done: int, total: int) -> None:
+    print(f"Embedded {done} of {total} chunks", flush=True)
+
+
+def embed_documents(
+    texts: list[str], report: Callable[[int, int], None] = print_progress
+) -> list[list[float]]:
     """Embed many texts in small batches, waiting when the free limit is reached."""
     vectors: list[list[float]] = []
     for start in range(0, len(texts), BATCH_SIZE):
         vectors += patiently(embed, texts[start : start + BATCH_SIZE])
-        print(f"Embedded {len(vectors)} of {len(texts)} chunks", flush=True)
+        report(len(vectors), len(texts))
     return vectors
 
 

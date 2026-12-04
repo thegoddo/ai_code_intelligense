@@ -38,7 +38,7 @@ def choose_search(store: PgStore) -> Callable[[str], list[Chunk]]:
 def main() -> None:
     store = PgStore(settings.database_url)
     if "--reindex" in sys.argv or not store.has(REPO):
-        rag.index_repo(f"https://github.com/{REPO}", store)
+        rag.index_repo(REPO, store)
 
     search = choose_search(store)
     questions = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))

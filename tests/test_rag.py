@@ -5,12 +5,12 @@ from app.chunker import Chunk
 from app.errors import AppError
 from app.store import MemoryStore
 
-URL = "https://github.com/o/n"
+REPO = "o/n"
 
 
 def fake_repo(monkeypatch, files):
     monkeypatch.setattr(github, "download_repo", lambda repo: files)
-    monkeypatch.setattr(llm, "embed_documents", lambda texts: [[1.0, 0.0] for _ in texts])
+    monkeypatch.setattr(llm, "embed_documents", lambda texts, report: [[1.0, 0.0] for _ in texts])
     monkeypatch.setattr(llm, "embed_query", lambda question: [1.0, 0.0])
 
 
@@ -21,12 +21,12 @@ def fail(*args):
 def test_failed_reindexing_keeps_the_old_chunks(monkeypatch):
     store = MemoryStore()
     fake_repo(monkeypatch, {"a.py": "x = 1"})
-    rag.index_repo(URL, store)
+    rag.index_repo(REPO, store)
 
     fake_repo(monkeypatch, {"a.py": "x = 2"})
     monkeypatch.setattr(llm, "embed_documents", fail)
     with pytest.raises(AppError):
-        rag.index_repo(URL, store)
+        rag.index_repo(REPO, store)
 
     assert [chunk.text for chunk in rag.find_chunks("o/n", "x?", store)] == ["x = 1"]
 
@@ -34,14 +34,17 @@ def test_failed_reindexing_keeps_the_old_chunks(monkeypatch):
 def test_reindexing_only_embeds_what_changed(monkeypatch):
     store = MemoryStore()
     fake_repo(monkeypatch, {"a.py": "x = 1", "b.py": "y = 1"})
-    rag.index_repo(URL, store)
+    rag.index_repo(REPO, store)
 
     embedded = []
     fake_repo(monkeypatch, {"a.py": "x = 1", "b.py": "y = 2"})
-    monkeypatch.setattr(
-        llm, "embed_documents", lambda texts: embedded.extend(texts) or [[1.0, 0.0] for _ in texts]
-    )
-    rag.index_repo(URL, store)
+
+    def embed_documents(texts, report):
+        embedded.extend(texts)
+        return [[1.0, 0.0] for _ in texts]
+
+    monkeypatch.setattr(llm, "embed_documents", embed_documents)
+    rag.index_repo(REPO, store)
 
     assert embedded == ["title: b.py <top level> | text: y = 2"]
 
@@ -51,7 +54,7 @@ def test_large_repos_are_refused_before_embedding(monkeypatch):
     monkeypatch.setattr(llm, "embed_documents", fail)
 
     with pytest.raises(AppError) as caught:
-        rag.index_repo(URL, MemoryStore())
+        rag.index_repo(REPO, MemoryStore())
 
     assert caught.value.status == 400
 
@@ -68,7 +71,7 @@ def test_code_that_gemini_looks_up_is_added_to_the_sources(monkeypatch):
     fake_repo(monkeypatch, {"a.py": "x = 1", "b.py": "y = 2"})
     monkeypatch.setattr(rag, "TOP_K", 1)
     monkeypatch.setattr(llm, "generate", lambda prompt, find_text: find_text("Y ="))
-    rag.index_repo(URL, store)
+    rag.index_repo(REPO, store)
 
     result = rag.answer("o/n", "What is y?", store)
 
