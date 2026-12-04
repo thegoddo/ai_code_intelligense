@@ -34,11 +34,11 @@ def main() -> None:
     for path in sorted(SAMPLES.iterdir()):
         text, bug_line = read_sample(path.read_text(encoding="utf-8"))
         planted += bug_line is not None
-        code, places = review.number_file(path.name, text)
+        lines = review.number_file(path.name, text)
 
-        suggested = llm.patiently(review.suggest, review.FILE_TASK, code, places)
+        suggested = llm.patiently(review.suggest, review.FILE_TASK, lines)
         checked = suggested and llm.patiently(
-            review.double_check, code, suggested, lambda text: "Nothing new was found."
+            review.double_check, lines, suggested, lambda text: "Nothing new was found."
         )
         for name, findings in zip(totals, (suggested, checked)):
             found, false_alarms = score(findings, bug_line)

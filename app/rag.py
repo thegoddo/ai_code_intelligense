@@ -31,6 +31,7 @@ class Source:
     file: str
     start_line: int
     end_line: int
+    text: str
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,7 @@ def answer(repo: str, question: str, store: Store) -> Answer:
     chunks = store.search(repo, vector, TOP_K)
     prompt = build_prompt(question, chunks) + LOOKUP_HINT
     text = llm.generate(prompt, make_lookup(repo, vector, store, chunks))
-    sources = [Source(chunk.file, chunk.start_line, chunk.end_line) for chunk in chunks]
+    sources = [Source(c.file, c.start_line, c.end_line, c.text) for c in chunks]
     return Answer(answer=text, sources=sources)
 
 

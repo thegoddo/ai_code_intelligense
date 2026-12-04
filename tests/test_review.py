@@ -59,7 +59,10 @@ def test_only_bugs_that_survive_the_double_check_are_returned(monkeypatch, store
     monkeypatch.setattr(github, "download_repo", lambda repo: {"a.py": "x = 1\ny = 2"})
     prompts = fake_gemini(monkeypatch, [make_finding(1), make_finding(2)], real=[2, 99])
 
-    assert review.find_bugs("o/n", "a.py", store) == Findings(findings=[make_finding(2)])
+    result = review.find_bugs("o/n", "a.py", store)
+
+    assert result.findings == [make_finding(2)]
+    assert [line.text for line in result.lines] == ["x = 1", "y = 2"]
     assert "2: y = 2" in prompts[0]
 
 
@@ -67,7 +70,7 @@ def test_bugs_on_lines_that_do_not_exist_are_dropped(monkeypatch, store):
     monkeypatch.setattr(github, "download_repo", lambda repo: {"a.py": "x = 1"})
     prompts = fake_gemini(monkeypatch, [make_finding(7), make_finding(1, "z.py")], real=[1])
 
-    assert review.find_bugs("o/n", "a.py", store) == Findings(findings=[])
+    assert review.find_bugs("o/n", "a.py", store).findings == []
     assert len(prompts) == 1  # With nothing left to check, Gemini isn't asked again.
 
 
@@ -86,18 +89,22 @@ def test_pull_requests_are_reviewed(monkeypatch, store):
 
     result = review.review_pull("o/n", 5, store)
 
-    assert result == Findings(findings=[make_finding(11, "a.sql")])
+    assert result.findings == [make_finding(11, "a.sql")]
 
 
 def test_changes_are_numbered_like_the_new_file():
-    code, places = review.number_diff(DIFF)
+    lines = review.number_diff(DIFF)
 
-    assert "10:  SELECT 1;" in code
-    assert "removed: -- old comment" in code
-    assert "11: +++ new code" in code
-    assert "12:  SELECT 2;" in code
-    assert "removed: x = 1" in code
-    assert places == {("a.sql", 10), ("a.sql", 11), ("a.sql", 12)}
+    assert [(line.file, line.number, line.kind, line.text) for line in lines] == [
+        ("a.sql", 10, "same", "SELECT 1;"),
+        ("a.sql", None, "removed", "-- old comment"),
+        ("a.sql", 11, "added", "++ new code"),
+        ("a.sql", 12, "same", "SELECT 2;"),
+        ("gone.py", None, "removed", "x = 1"),
+    ]
+    assert review.format_lines(lines).startswith(
+        "File: a.sql\n10: SELECT 1;\nremoved: -- old comment\n11 added: ++ new code"
+    )
 
 
 def test_pull_requests_without_text_changes_are_explained(monkeypatch, store):

@@ -97,7 +97,7 @@ def ask(repo: RepoDep, request: AskRequest, store: StoreDep) -> rag.Answer:
 
 
 @app.post("/repos/{owner}/{name}/bugs")
-def find_bugs(repo: RepoDep, request: BugsRequest, store: StoreDep) -> review.Findings:
+def find_bugs(repo: RepoDep, request: BugsRequest, store: StoreDep) -> review.Review:
     """Find likely bugs in one file."""
     return review.find_bugs(repo, request.file, store)
 
@@ -105,6 +105,6 @@ def find_bugs(repo: RepoDep, request: BugsRequest, store: StoreDep) -> review.Fi
 @app.post("/repos/{owner}/{name}/pulls/{number}/review")
 def review_pull(
     repo: RepoDep, number: Annotated[int, Path(ge=1)], store: StoreDep
-) -> review.Findings:
+) -> review.Review:
     """Find likely bugs in the changes of a pull request."""
     return review.review_pull(repo, number, store)

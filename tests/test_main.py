@@ -40,7 +40,7 @@ def test_add_a_repo_then_ask_about_it(monkeypatch):
     assert client.get("/repos/o/n/files").json() == ["a.py"]
     assert asked.json() == {
         "answer": "x is 1",
-        "sources": [{"file": "a.py", "start_line": 1, "end_line": 1}],
+        "sources": [{"file": "a.py", "start_line": 1, "end_line": 1, "text": "x = 1"}],
     }
 
 
@@ -90,7 +90,8 @@ def test_app_errors_become_json():
 
 def test_bugs_and_pull_requests_have_endpoints(monkeypatch):
     finding = {"file": "a.py", "line": 1, "title": "Crash", "explanation": "Why", "fix": "How"}
-    result = review.Findings(findings=[finding])
+    line = {"file": "a.py", "number": 1, "kind": "same", "text": "x = 1"}
+    result = review.Review(findings=[finding], lines=[line])
     calls = []
     for name in ("find_bugs", "review_pull"):
         monkeypatch.setattr(
@@ -100,7 +101,7 @@ def test_bugs_and_pull_requests_have_endpoints(monkeypatch):
     bugs = client.post("/repos/o/n/bugs", json={"file": "a.py"})
     pull = client.post("/repos/o/n/pulls/5/review")
 
-    assert bugs.json() == pull.json() == {"findings": [finding]}
+    assert bugs.json() == pull.json() == {"findings": [finding], "lines": [line]}
     assert calls == [("o/n", "a.py"), ("o/n", 5)]
 
 
