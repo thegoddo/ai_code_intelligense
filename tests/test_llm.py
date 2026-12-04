@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import httpx2
 import pytest
-from google.genai import errors
+from google.genai import errors, types
 
 from app import llm
 from app.config import settings
@@ -12,10 +12,10 @@ from app.errors import AppError
 def fake_gemini(monkeypatch, text=None, error=None):
     """Replace Gemini, so tests are free and work offline."""
 
-    def generate_content(model, contents):
+    def generate_content(model, contents, config):
         if error:
             raise error
-        return SimpleNamespace(text=text)
+        return SimpleNamespace(text=text, function_calls=None)
 
     client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
     monkeypatch.setattr(llm, "get_client", lambda: client)
@@ -24,7 +24,7 @@ def fake_gemini(monkeypatch, text=None, error=None):
 def test_generate_returns_the_text(monkeypatch):
     fake_gemini(monkeypatch, text="Hello!")
 
-    assert llm.generate("Hi") == "Hello!"
+    assert llm.generate("Hi", find_text=str) == "Hello!"
 
 
 def test_missing_key_is_explained(monkeypatch):
@@ -32,7 +32,7 @@ def test_missing_key_is_explained(monkeypatch):
     llm.get_client.cache_clear()
 
     with pytest.raises(AppError) as caught:
-        llm.generate("Hi")
+        llm.generate("Hi", find_text=str)
 
     assert caught.value.status == 500
     assert "GEMINI_API_KEY" in caught.value.message
@@ -44,7 +44,7 @@ def test_gemini_errors_are_explained(monkeypatch, gemini_status, our_status):
     fake_gemini(monkeypatch, error=error)
 
     with pytest.raises(AppError) as caught:
-        llm.generate("Hi")
+        llm.generate("Hi", find_text=str)
 
     assert caught.value.status == our_status
 
@@ -53,7 +53,7 @@ def test_slow_gemini_is_explained(monkeypatch):
     fake_gemini(monkeypatch, error=httpx2.ReadTimeout("too slow"))
 
     with pytest.raises(AppError) as caught:
-        llm.generate("Hi")
+        llm.generate("Hi", find_text=str)
 
     assert caught.value.status == 504
 
@@ -62,9 +62,33 @@ def test_empty_answer_is_explained(monkeypatch):
     fake_gemini(monkeypatch, text=None)
 
     with pytest.raises(AppError) as caught:
-        llm.generate("Hi")
+        llm.generate("Hi", find_text=str)
 
     assert caught.value.status == 502
+
+
+@pytest.mark.parametrize(("wanted", "allowed"), [(1, 1), (99, llm.MAX_LOOKUPS)])
+def test_gemini_can_look_things_up_before_answering(monkeypatch, wanted, allowed):
+    lookups = []
+
+    def find_text(text):
+        lookups.append(text)
+        return "some code"
+
+    def generate_content(model, contents, config):
+        mode = config.tool_config.function_calling_config.mode
+        if mode == "NONE" or len(lookups) == wanted:
+            return SimpleNamespace(text="Done", function_calls=None)
+        call = types.FunctionCall(id="1", name="find_text", args={"text": "add"})
+        content = types.ModelContent([types.Part(function_call=call)])
+        candidate = SimpleNamespace(content=content)
+        return SimpleNamespace(text=None, function_calls=[call], candidates=[candidate])
+
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+
+    assert llm.generate("Hi", find_text) == "Done"
+    assert lookups == ["add"] * allowed
 
 
 def fake_embeddings(monkeypatch, failures=0, blend=False):

@@ -23,7 +23,7 @@ def test_add_a_repo_then_ask_about_it(monkeypatch):
     monkeypatch.setattr(github, "download_repo", lambda repo: {"a.py": "x = 1"})
     monkeypatch.setattr(llm, "embed_documents", lambda texts: [[1.0, 0.0] for _ in texts])
     monkeypatch.setattr(llm, "embed_query", lambda question: [1.0, 0.0])
-    monkeypatch.setattr(llm, "generate", lambda prompt: "x is 1")
+    monkeypatch.setattr(llm, "generate", lambda prompt, find_text: "x is 1")
 
     added = client.post("/repos", json={"url": "https://github.com/o/n"})
     asked = client.post("/repos/o/n/ask", json={"question": "What is x?"})

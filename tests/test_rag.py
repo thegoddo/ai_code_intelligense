@@ -63,6 +63,19 @@ def test_searching_an_unknown_repo_is_explained():
     assert caught.value.status == 404
 
 
+def test_code_that_gemini_looks_up_is_added_to_the_sources(monkeypatch):
+    store = MemoryStore()
+    fake_repo(monkeypatch, {"a.py": "x = 1", "b.py": "y = 2"})
+    monkeypatch.setattr(rag, "TOP_K", 1)
+    monkeypatch.setattr(llm, "generate", lambda prompt, find_text: find_text("Y ="))
+    rag.index_repo(URL, store)
+
+    result = rag.answer("o/n", "What is y?", store)
+
+    assert "y = 2" in result.answer
+    assert [source.file for source in result.sources] == ["a.py", "b.py"]
+
+
 def test_prompt_contains_the_question_and_the_code():
     chunk = Chunk(file="a.py", name="x", start_line=3, end_line=4, text="x = {1}")
 

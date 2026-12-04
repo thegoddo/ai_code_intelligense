@@ -1,5 +1,5 @@
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 
@@ -14,6 +14,26 @@ TIMEOUT_MS = 30_000
 VECTOR_SIZE = 768
 BATCH_SIZE = 20
 MAX_WAITS = 3
+MAX_LOOKUPS = 3
+
+FIND_TEXT = types.Tool(
+    function_declarations=[
+        types.FunctionDeclaration(
+            name="find_text",
+            description=(
+                "Find more code in the repo that contains an exact name or piece of text. "
+                "Use it when the code you have mentions something but doesn't show how it works."
+            ),
+            parameters_json_schema={
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "description": "For example, a function name"}
+                },
+                "required": ["text"],
+            },
+        )
+    ]
+)
 
 
 @lru_cache
@@ -41,14 +61,43 @@ def explain_errors() -> Iterator[None]:
         raise AppError("Gemini didn't respond in time. Check your connection or try again.", 504)
 
 
-def generate(prompt: str) -> str:
+def generate(prompt: str, find_text: Callable[[str], str]) -> str:
+    """Ask Gemini, letting it look up more code before it answers."""
     client = get_client()
-    with explain_errors():
-        response = client.models.generate_content(model=settings.answer_model, contents=prompt)
+    contents: list[types.Content] = [types.UserContent(prompt)]
+    for turn in range(MAX_LOOKUPS + 1):
+        # After the last lookup, Gemini has to answer with what it has.
+        mode = "AUTO" if turn < MAX_LOOKUPS else "NONE"
+        with explain_errors():
+            response = client.models.generate_content(
+                model=settings.answer_model, contents=contents, config=make_tool_config(mode)
+            )
+        if not response.function_calls:
+            break
+
+        # Gemini only asks for a lookup. We run it, then send back what we found.
+        contents.append(response.candidates[0].content)
+        results = [run_lookup(call, find_text) for call in response.function_calls]
+        contents.append(types.UserContent(results))
 
     if not response.text:
         raise AppError("Gemini returned no answer. Try rewording the question.", 502)
     return response.text
+
+
+def make_tool_config(mode: str) -> types.GenerateContentConfig:
+    calling = types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode(mode))
+    return types.GenerateContentConfig(
+        tools=[FIND_TEXT], tool_config=types.ToolConfig(function_calling_config=calling)
+    )
+
+
+def run_lookup(call: types.FunctionCall, find_text: Callable[[str], str]) -> types.Part:
+    text = (call.args or {}).get("text", "")
+    print(f"Gemini is looking up: {text}", flush=True)
+    return types.Part.from_function_response(
+        name=call.name, response={"result": find_text(text)}, id=call.id
+    )
 
 
 def embed_query(question: str) -> list[float]:

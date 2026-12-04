@@ -39,14 +39,17 @@ class MemoryStore:
     def has(self, repo: str) -> bool:
         return repo.lower() in self.repos
 
-    def search(self, repo: str, vector: list[float], k: int = 5) -> list[Chunk]:
-        """Return the k chunks whose embeddings are closest to this one."""
+    def search(
+        self, repo: str, vector: list[float], k: int = 5, containing: str = ""
+    ) -> list[Chunk]:
+        """Return the k chunks closest to this embedding, if they contain the given text."""
         ranked = sorted(
             self.repos[repo.lower()],
             key=lambda item: cosine_similarity(item[1], vector),
             reverse=True,
         )
-        return [chunk for chunk, _ in ranked[:k]]
+        matches = [chunk for chunk, _ in ranked if containing.lower() in chunk.text.lower()]
+        return matches[:k]
 
     def load(self, repo: str) -> list[tuple[Chunk, list[float]]]:
         """Return every chunk in a repo with its embedding."""
@@ -85,15 +88,18 @@ class PgStore:
             rows = connection.execute("SELECT 1 FROM chunks WHERE repo = %s", [repo.lower()])
             return rows.fetchone() is not None
 
-    def search(self, repo: str, vector: list[float], k: int = 5) -> list[Chunk]:
-        """Return the k chunks whose embeddings are closest to this one."""
+    def search(
+        self, repo: str, vector: list[float], k: int = 5, containing: str = ""
+    ) -> list[Chunk]:
+        """Return the k chunks closest to this embedding, if they contain the given text."""
         with self.connect() as connection:
             rows = connection.execute(
                 """
                 SELECT file, name, start_line, end_line, text FROM chunks
-                WHERE repo = %s ORDER BY embedding <=> %s::vector LIMIT %s
+                WHERE repo = %s AND strpos(lower(text), lower(%s)) > 0
+                ORDER BY embedding <=> %s::vector LIMIT %s
                 """,
-                [repo.lower(), str(vector), k],
+                [repo.lower(), containing, str(vector), k],
             )
             return [Chunk(*row) for row in rows]
 

@@ -47,6 +47,7 @@ def test_search_returns_the_closest_chunks_from_one_repo(store):
 
     assert store.search(REPO, make_vector(1, 0)) == [make_chunk("near"), make_chunk("far")]
     assert store.search(REPO, make_vector(1, 0), k=1) == [make_chunk("near")]
+    assert store.search(REPO, make_vector(1, 0), containing="FAR") == [make_chunk("far")]
 
 
 def test_replace_removes_old_chunks_and_ignores_case(store):

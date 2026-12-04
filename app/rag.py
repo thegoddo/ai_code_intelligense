@@ -7,6 +7,7 @@ from app.store import Store
 
 MAX_CHUNKS = 500
 TOP_K = 10
+LOOKUP_K = 15
 
 PROMPT = """Answer the question about a GitHub repo, using only the code below.
 If the code doesn't contain the answer, say so instead of guessing.
@@ -17,6 +18,11 @@ Code:
 {code}
 
 Question: {question}"""
+
+LOOKUP_HINT = """
+
+If this code mentions the answer without showing how it works, use find_text to look up
+the names it mentions. Only say the answer is missing after you have looked."""
 
 
 @dataclass(frozen=True)
@@ -62,16 +68,29 @@ def format_document(chunk: Chunk) -> str:
 
 def answer(repo: str, question: str, store: Store) -> Answer:
     """Find the code that matters, then ask Gemini to answer from it."""
-    chunks = find_chunks(repo, question, store)
-    text = llm.generate(build_prompt(question, chunks))
+    check_indexed(repo, store)
+    vector = llm.embed_query(question)
+    chunks = store.search(repo, vector, TOP_K)
+
+    def find_text(text: str) -> str:
+        found = store.search(repo, vector, LOOKUP_K, containing=text)
+        new = [chunk for chunk in found if chunk not in chunks]
+        chunks.extend(new)
+        return format_code(new) or "Nothing new was found."
+
+    text = llm.generate(build_prompt(question, chunks) + LOOKUP_HINT, find_text)
     sources = [Source(chunk.file, chunk.start_line, chunk.end_line) for chunk in chunks]
     return Answer(answer=text, sources=sources)
 
 
 def find_chunks(repo: str, question: str, store: Store, k: int = TOP_K) -> list[Chunk]:
+    check_indexed(repo, store)
+    return store.search(repo, llm.embed_query(question), k)
+
+
+def check_indexed(repo: str, store: Store) -> None:
     if not store.has(repo):
         raise AppError(f"{repo} isn't indexed yet. Add it with POST /repos first.", 404)
-    return store.search(repo, llm.embed_query(question), k)
 
 
 def build_prompt(question: str, chunks: list[Chunk]) -> str:
