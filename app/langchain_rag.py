@@ -33,7 +33,9 @@ class SavedEmbeddings(Embeddings):
         return llm.embed_query(text)
 
 
-def build_retriever(saved: list[tuple[Chunk, list[float]]]) -> VectorStoreRetriever:
+def build_retriever(
+    saved: list[tuple[Chunk, list[float]]], k: int = rag.TOP_K
+) -> VectorStoreRetriever:
     vectors = {rag.format_document(chunk): vector for chunk, vector in saved}
     store = InMemoryVectorStore(SavedEmbeddings(vectors))
     store.add_documents(
@@ -42,7 +44,7 @@ def build_retriever(saved: list[tuple[Chunk, list[float]]]) -> VectorStoreRetrie
             for chunk, _ in saved
         ]
     )
-    return store.as_retriever(search_kwargs={"k": 5})
+    return store.as_retriever(search_kwargs={"k": k})
 
 
 def to_chunks(documents: list[Document]) -> list[Chunk]:

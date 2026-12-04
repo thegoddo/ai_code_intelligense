@@ -50,7 +50,7 @@ class MemoryStore:
 
     def load(self, repo: str) -> list[tuple[Chunk, list[float]]]:
         """Return every chunk in a repo with its embedding."""
-        return list(self.repos[repo.lower()])
+        return list(self.repos.get(repo.lower(), []))
 
 
 class PgStore:

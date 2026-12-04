@@ -48,5 +48,11 @@
     "question": "Where does it get the current time?",
     "file": "src/itsdangerous/timed.py",
     "name": "TimestampSigner.get_timestamp"
+  },
+  {
+    "question": "How does it know a token is too old?",
+    "file": "src/itsdangerous/timed.py",
+    "name": "TimestampSigner.unsign",
+    "text": "age > max_age"
   }
 ]

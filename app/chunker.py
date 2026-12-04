@@ -15,7 +15,7 @@ import tree_sitter_rust
 import tree_sitter_typescript
 from tree_sitter import Language, Node, Parser
 
-MAX_CHARS = 6000
+MAX_CHARS = 1500
 TOP_LEVEL = "<top level>"
 COMMENT_STARTS = ("#", "//", "/*", "*", "@")
 
