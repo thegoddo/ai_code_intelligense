@@ -32,7 +32,7 @@ export function findBestLine(answer: string, lines: Line[]): Line | undefined {
     const nearby = found.slice(Math.max(0, index - NEARBY), index + NEARBY + 1);
     const together = matchers.filter((_, name) => nearby.some((row) => row[name])).length;
     const here = found[index].filter(Boolean).length;
-    const score = (here && together * 10 + here) * (isDocs(line) ? 0.5 : 1);
+    const score = (here && together * 10 + here) * (isSupporting(line) ? 0.5 : 1);
     if (score > bestScore) [best, bestScore] = [line, score];
   });
   return best;
@@ -46,7 +46,7 @@ export function findTerm(term: string, lines: Line[], near?: Line): Line | undef
 
   const matcher = getMatcher(clean(term));
   const found = lines.filter(({ text }) => matcher.test(text));
-  const inCode = found.filter((line) => !isDocs(line));
+  const inCode = found.filter((line) => !isSupporting(line));
   const matches = inCode.length ? inCode : found;
   if (!near) return matches[0];
 
@@ -55,8 +55,9 @@ export function findTerm(term: string, lines: Line[], near?: Line): Line | undef
   return matches.sort((a, b) => getDistance(a) - getDistance(b))[0];
 }
 
-function isDocs({ file }: Line) {
-  return /\.(md|rst|txt)$/i.test(file);
+/** Documentation and tests mention the code, but aren't the code that does the work. */
+function isSupporting({ file }: Line) {
+  return /\.(md|rst|txt)$|(^|\/)tests?\/|[._]test\./i.test(file);
 }
 
 /** Turn "self.unsign()" into "unsign". */

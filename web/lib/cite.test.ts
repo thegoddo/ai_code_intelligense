@@ -37,12 +37,13 @@ test("names in an answer lead to their code", () => {
   assert.equal(findTerm("age", lines, lines[3])?.number, 9);
 });
 
-test("code is preferred to documentation", () => {
+test("code is preferred to documentation and tests", () => {
   const text = "`sign` uses `Signer`.";
   const lines = getLines({
     answer: text,
     sources: [
       { file: "docs/a.rst", start_line: 1, end_line: 1, text: "Signer has sign" },
+      { file: "tests/a.py", start_line: 1, end_line: 1, text: "Signer().sign()" },
       { file: "src/a.py", start_line: 5, end_line: 5, text: "def sign(self):" },
     ],
   });
