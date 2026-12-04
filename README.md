@@ -1,9 +1,11 @@
 # AI Code Intelligence
 
-A FastAPI backend that answers questions about a GitHub repo, finds likely bugs in
-its files and reviews its pull requests.
+Ask how a GitHub repo works, find likely bugs in its files and review its pull requests.
+Every answer comes with the code behind it.
 
-**Built with:** FastAPI, Gemini, PostgreSQL + pgvector, Tree-sitter, LangChain, Docker
+![An answer on the left, and the code it came from on the right](.github/ask.png)
+
+**Built with:** FastAPI, Next.js, Gemini, PostgreSQL + pgvector, Tree-sitter, LangChain, Docker
 
 ## How it works
 
@@ -18,7 +20,10 @@ its files and reviews its pull requests.
 
 | Endpoint | Body | What it does |
 |---|---|---|
-| `POST /repos` | `{"url": "https://github.com/pallets/itsdangerous"}` | Index a repo. Do this first |
+| `POST /repos` | `{"url": "https://github.com/pallets/itsdangerous"}` | Start indexing a repo. Do this first |
+| `GET /repos` | – | List the repos that are ready |
+| `GET /repos/{owner}/{name}` | – | Check how far the indexing is |
+| `GET /repos/{owner}/{name}/files` | – | List a repo's files |
 | `POST /repos/{owner}/{name}/ask` | `{"question": "..."}` | Answer a question, with sources |
 | `POST /repos/{owner}/{name}/bugs` | `{"file": "src/itsdangerous/signer.py"}` | Find likely bugs in a file |
 | `POST /repos/{owner}/{name}/pulls/{number}/review` | – | Review a pull request |
@@ -32,17 +37,17 @@ Copy `.env.example` to `.env`, add your key, then run:
 docker compose up -d --build
 ```
 
-Open http://127.0.0.1:8000/docs to try it.
+Open http://localhost:3000 to use it, or http://127.0.0.1:8000/docs to try the API.
 
 ## Develop
 
-Needs Python 3.12. This runs only the database in Docker:
+Needs Python 3.12 and Node.js 22 or newer. This runs only the database in Docker:
 
 ```bash
 docker compose up -d db
 ```
 
-Then, in PowerShell:
+Then start the backend, in PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -51,7 +56,15 @@ python -m pip install -r requirements.txt
 fastapi dev app/main.py
 ```
 
-Run the tests with `python -m pytest`. They don't call Gemini or GitHub.
+And the frontend, in a second window:
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+Run the tests with `python -m pytest`, and `npm test` in `web`. They don't call Gemini or GitHub.
 
 ## Evaluation
 
