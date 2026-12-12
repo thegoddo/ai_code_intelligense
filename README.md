@@ -39,6 +39,18 @@ docker compose up -d --build
 
 Open http://localhost:3000 to use it, or http://127.0.0.1:8000/docs to try the API.
 
+Or use the runner script, in bash (Git Bash on Windows):
+
+```bash
+./run.sh up      # everything in Docker
+./run.sh dev     # database in Docker, backend and frontend on this computer
+./run.sh test    # backend and frontend tests
+./run.sh logs    # follow the Docker logs
+./run.sh down    # stop the Docker containers
+```
+
+`./run.sh dev` installs the dependencies first and stops both servers on Ctrl+C.
+
 ## Develop
 
 Needs Python 3.12 and Node.js 22 or newer. This runs only the database in Docker:
