@@ -1,7 +1,7 @@
-FROM docker.io/library/node:22-slim
+FROM docker.io/oven/bun:1.4-slim
 WORKDIR /web
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 COPY . .
-RUN npm run build
-CMD ["npm", "start"]
+RUN bun run build
+CMD ["bun", "run", "start"]

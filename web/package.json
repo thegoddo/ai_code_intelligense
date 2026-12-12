@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test"
+    "test": "bun test"
   },
   "dependencies": {
     "next": "16.5.0",

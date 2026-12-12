@@ -3,7 +3,7 @@
 #
 #   ./run.sh up      everything in Docker: http://localhost:3000
 #   ./run.sh dev     database in Docker, backend and frontend on this computer
-#   ./run.sh setup   install the Python and Node dependencies
+#   ./run.sh setup   install the Python and frontend dependencies
 #   ./run.sh test    backend and frontend tests
 #   ./run.sh logs    follow the Docker logs
 #   ./run.sh down    stop the Docker containers
@@ -43,7 +43,7 @@ setup() {
     fi
   fi
   "$(venv_bin)/python" -m pip install -q -r requirements.txt
-  [[ -d web/node_modules ]] || (cd web && npm install)
+  [[ -d web/node_modules ]] || (cd web && bun install)
 }
 
 dev() {
@@ -55,7 +55,7 @@ dev() {
   # Stop both servers when this script ends (Ctrl+C or either one exits).
   trap 'kill 0' EXIT
   "$bin/fastapi" dev app/main.py &
-  (cd web && npm run dev) &
+  (cd web && bun run dev) &
   echo "App: http://localhost:3000   API: http://127.0.0.1:8000/docs   (Ctrl+C stops both)"
   wait -n
 }
@@ -64,7 +64,7 @@ run_tests() {
   setup
   local failed=0
   "$(venv_bin)/python" -m pytest || failed=1
-  (cd web && npm test) || failed=1
+  (cd web && bun test) || failed=1
   [[ $failed -eq 0 ]] || die "Tests failed."
 }
 

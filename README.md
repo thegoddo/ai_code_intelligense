@@ -53,7 +53,7 @@ Or use the runner script, in bash (Git Bash on Windows):
 
 ## Develop
 
-Needs Python 3.12 and Node.js 22 or newer. This runs only the database in Docker:
+Needs Python 3.12 and [Bun](https://bun.sh) 1.4 or newer. This runs only the database in Docker:
 
 ```bash
 docker compose up -d db
@@ -72,11 +72,11 @@ And the frontend, in a second window:
 
 ```powershell
 cd web
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
-Run the tests with `python -m pytest`, and `npm test` in `web`. They don't call Gemini or GitHub.
+Run the tests with `python -m pytest`, and `bun test` in `web`. They don't call Gemini or GitHub.
 
 ## Evaluation
 
